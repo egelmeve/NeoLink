@@ -98,6 +98,10 @@ class SeleniumHelper {
             'clickText',
             'clickButton',
             'clickXpath',
+            'scopeForBlockId',
+            'scopeForBlockText',
+            'scopeForCategoryId',
+            'scopeForCategoryText',
             'clickBlocksCategory',
             'elementIsVisible',
             'findByText',
@@ -154,6 +158,7 @@ class SeleniumHelper {
     get scope () {
         return {
             blocksTab: "*[@id='panel:r0:0']",
+            categoryContainer: '*[contains(concat(" ", @class, " "), " blocklyToolboxCategoryContainer ")]',
             costumesTab: "*[@id='panel:r0:1']",
             modal: '*[contains(concat(" ", @class, " "), " ReactModalPortal ")]',
             reportedValue: '*[contains(concat(" ", @class, " "), " blocklyDropDownContent ")]',
@@ -337,7 +342,48 @@ class SeleniumHelper {
     }
 
     /**
-     * Click a category in the blocks pane.
+     * Calculate an XPath expression to find a block in the blocks panel.
+     * Clicking this the element at this XPath should run the block.
+     * @param {string} blockId The identifier (opcode) of the block to find. Example: 'motion_movesteps'.
+     * @returns {string} An XPath expression that finds the block.
+     */
+    scopeForBlockId (blockId) {
+        return `*[contains(concat(" ", @class, " "), " blocklyBlock ") and contains(concat(" ", @class, " "), " ${
+            blockId} ")]`;
+    }
+
+    /**
+     * Calculate an XPath expression to find a block in the blocks panel.
+     * Clicking this the element at this XPath should run the block.
+     * @param {string} blockText The text of the block to find. Depends on the current language!
+     * @returns {string} An XPath expression that finds the block.
+     */
+    scopeForBlockText (blockText) {
+        return `*[contains(text(), "${blockText}")]/ancestor::*[contains(concat(" ", @class, " "), " blocklyBlock ")]`;
+    }
+
+    /**
+     * Calculate an XPath expression to find a category in the blocks panel.
+     * Clicking this the element at this XPath should scroll the category into view.
+     * @param {string} categoryId The ID of the category to find. Example: 'motion'.
+     * @returns {string} An XPath expression that finds the category.
+     */
+    scopeForCategoryId (categoryId) {
+        return `*[@id="${categoryId}"]/ancestor::${this.scope.categoryContainer}`;
+    }
+
+    /**
+     * Calculate an XPath expression to find a category in the blocks panel.
+     * Clicking this the element at this XPath should scroll the category into view.
+     * @param {string} categoryText The text of the category to find. Depends on the current language!
+     * @returns {string} An XPath expression that finds the category.
+     */
+    scopeForCategoryText (categoryText) {
+        return `*[contains(text(), "${categoryText}")]/ancestor::${this.scope.categoryContainer}`;
+    }
+
+    /**
+     * Click a category in the blocks pane, then wait to allow scroll time.
      * @param {string} categoryText The text of the category to click.
      * @returns {Promise<void>} A promise that resolves when the category is clicked.
      */
@@ -348,9 +394,10 @@ class SeleniumHelper {
         // then finally click the toolbox text.
         try {
             await this.setTitle(`clickBlocksCategory ${categoryText}`);
-            await this.findByXpath('//div[contains(concat(" ", @class), " blocks_blocks_")]');
-            await this.driver.sleep(100);
-            await this.clickText(categoryText, 'div[contains(concat(" ", @class), " blocks_blocks_")]');
+
+            const desiredCategoryContainer = this.scopeForCategoryText(categoryText);
+            await this.clickXpath(`//${desiredCategoryContainer}`);
+
             await this.driver.sleep(500); // Wait for scroll to finish
         } catch (cause) {
             throw await enhanceError(outerError, cause);
