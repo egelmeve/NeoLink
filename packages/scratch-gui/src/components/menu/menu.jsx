@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 
 import styles from './menu.css';
+import propTypes from '../../lib/prop-types';
 
 const MenuComponent = ({
     className = '',
@@ -31,7 +32,6 @@ MenuComponent.propTypes = {
     componentRef: PropTypes.func,
     place: PropTypes.oneOf(['left', 'right'])
 };
-
 
 const Submenu = ({children, className, place, ...props}) => (
     <ul
@@ -63,7 +63,13 @@ const MenuItem = ({
     children,
     className,
     expanded = false,
-    onClick
+    isSelected = false,
+    isDisabled = false,
+    onClick,
+    itemRef,
+    ariaLabel,
+    ariaRole,
+    onParentKeyPress
 }) => (
     <li
         className={classNames(
@@ -73,16 +79,29 @@ const MenuItem = ({
             {[styles.expanded]: expanded}
         )}
         onClick={onClick}
+        tabIndex={-1}
+        ref={itemRef}
+        aria-label={ariaLabel}
+        aria-selected={isSelected}
+        aria-disabled={isDisabled}
+        role={ariaRole}
+        onKeyDown={onParentKeyPress}
     >
         {children}
     </li>
 );
 
 MenuItem.propTypes = {
+    itemRef: propTypes.ref,
+    ariaLabel: PropTypes.string,
+    ariaRole: PropTypes.string,
     children: PropTypes.node,
     className: PropTypes.string,
     expanded: PropTypes.bool,
-    onClick: PropTypes.func
+    isSelected: PropTypes.bool,
+    isDisabled: PropTypes.bool,
+    onClick: PropTypes.func,
+    onParentKeyPress: PropTypes.func
 };
 
 

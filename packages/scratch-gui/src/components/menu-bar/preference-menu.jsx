@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, {useMemo} from 'react';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
+import useMenuNavigation from '../../hooks/use-menu-navigation.jsx';
 
 import check from './check.svg';
 import {MenuItem, Submenu} from '../menu/menu.jsx';
@@ -10,6 +11,7 @@ import {MenuItem, Submenu} from '../menu/menu.jsx';
 import styles from './settings-menu.css';
 
 import dropdownCaret from './dropdown-caret.svg';
+import propTypes from '../../lib/prop-types.js';
 
 const intlMessageShape = PropTypes.shape({
     defaultMessage: PropTypes.string,
@@ -21,7 +23,12 @@ const PreferenceItem = props => {
     const item = props.item;
 
     return (
-        <MenuItem onClick={props.onClick}>
+        <MenuItem
+            onClick={props.onClick}
+            onParentKeyPress={props.onParentKeyPress}
+            itemRef={props.itemRef}
+            isSelected={props.isSelected}
+        >
             <div className={styles.option}>
                 <img
                     className={classNames(styles.check, {[styles.selected]: props.isSelected})}
@@ -42,26 +49,45 @@ PreferenceItem.propTypes = {
     item: PropTypes.shape({
         icon: PropTypes.string,
         label: intlMessageShape.isRequired
-    })
+    }),
+    onParentKeyPress: PropTypes.func,
+    itemRef: PropTypes.shape({current: PropTypes.instanceOf(Element)})
 };
 
 const PreferenceMenu = ({
     itemsMap,
-    open,
     onChange,
-    onRequestOpen,
     defaultMenuIconSrc,
     submenuLabel,
     selectedItemKey,
-    isRtl
+    isRtl,
+    menuRef
 }) => {
-    const itemKeys = useMemo(() => Object.keys(itemsMap), [itemsMap]);
-    const selectedItem = useMemo(() => itemsMap[selectedItemKey], [itemsMap, selectedItemKey]);
+    const itemRefs = useMemo(() => Object.keys(itemsMap).map(() => React.createRef()), [itemsMap]);
+
+    const itemKeys = Object.keys(itemsMap);
+    const selectedItem = itemsMap[selectedItemKey];
+
+    const {
+        isExpanded,
+        handleKeyPress,
+        handleKeyPressOpenMenu,
+        handleOnOpen
+    } = useMenuNavigation({
+        menuRef,
+        itemRefs,
+        depth: 2
+    });
+
     return (
-        <MenuItem expanded={open}>
-            <div
+        <MenuItem expanded={isExpanded()}>
+            <button
                 className={styles.option}
-                onClick={onRequestOpen}
+                onClick={handleOnOpen}
+                ref={menuRef}
+                aria-expanded={isExpanded()}
+                tabIndex={-1}
+                onKeyDown={handleKeyPress}
             >
                 <img
                     src={selectedItem.icon || defaultMenuIconSrc}
@@ -74,15 +100,17 @@ const PreferenceMenu = ({
                     className={styles.expandCaret}
                     src={dropdownCaret}
                 />
-            </div>
+            </button>
             <Submenu place={isRtl ? 'left' : 'right'}>
-                {itemKeys.map(itemKey => (
+                {itemKeys.map((itemKey, index) => (
                     <PreferenceItem
+                        onParentKeyPress={handleKeyPressOpenMenu}
                         key={itemKey}
                         isSelected={itemKey === selectedItemKey}
                         // eslint-disable-next-line react/jsx-no-bind
                         onClick={() => onChange(itemKey)}
                         item={itemsMap[itemKey]}
+                        itemRef={itemRefs[index]}
                     />)
                 )}
             </Submenu>
@@ -91,14 +119,12 @@ const PreferenceMenu = ({
 };
 
 PreferenceMenu.propTypes = {
+    menuRef: propTypes.ref.isRequired,
     itemsMap: PropTypes.objectOf(PropTypes.shape({
         icon: PropTypes.string,
         label: intlMessageShape.isRequired
     })).isRequired,
-    open: PropTypes.bool,
     onChange: PropTypes.func,
-    onRequestCloseSettings: PropTypes.func,
-    onRequestOpen: PropTypes.func,
     defaultMenuIconSrc: PropTypes.string,
     submenuLabel: intlMessageShape.isRequired,
     selectedItemKey: PropTypes.string,
